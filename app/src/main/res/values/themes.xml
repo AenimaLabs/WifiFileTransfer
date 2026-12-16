@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Base.Theme.WifiFileTransfer" parent="android:Theme.Holo.Light">
+    </style>
+
+    <style name="Theme.WiFiFileTransfer" parent="Base.Theme.WifiFileTransfer">
+
+    </style>
+
+    </resources>
