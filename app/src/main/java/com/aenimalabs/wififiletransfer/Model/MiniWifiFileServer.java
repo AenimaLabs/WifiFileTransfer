@@ -134,6 +134,8 @@ public class MiniWifiFileServer {
                     targetDir = rootDir;
                 }
                 handleUpload(in, out, targetDir, contentTypeHeader, contentLength);
+            } else if ("POST".equals(method) && "/delete".equals(path)) {
+                handleDelete(out, query);
             } else {
                 sendTextResponse(out, 405, "Method Not Allowed", "Método no soportado");
             }
@@ -155,6 +157,39 @@ public class MiniWifiFileServer {
             }
         }
     }
+
+    private void handleDelete(OutputStream out, String query) throws IOException{
+        String fileParam = getQueryParam(query, "file");
+        String dirParam = getQueryParam(query, "path");
+        File target = resolveSafeFile(fileParam);
+        File returnDir = resolveSafeFile(dirParam);
+        if (returnDir == null || !returnDir.exists() || !returnDir.isDirectory()) {
+            returnDir = rootDir;
+        }
+
+        if (target == null || !target.exists()) {
+            sendTextResponse(out, 404, "Not Found", "Archivo no encontrado");
+            return;
+        }
+        if (target.isDirectory()) {
+            sendTextResponse(out, 400, "Bad Request", "Por seguridad no se borran carpetas desde aquí");
+            return;
+        }
+        // Evita borrar la carpeta raíz o archivos fuera de rootDir
+        String rootCanon = rootDir.getCanonicalPath();
+        String targetCanon = target.getCanonicalPath();
+        if (!targetCanon.startsWith(rootCanon + File.separator) || !target.delete()) {
+            sendTextResponse(out, 500, "Internal Server Error", "No se pudo borrar el archivo");
+            return;
+        }
+
+        String relDir = getRelativePath(returnDir);
+        String redirect = "HTTP/1.1 303 See Other\r\n"
+                + "Location: /?path=" + encodeUrl(relDir) + "\r\n"
+                + "Connection: close\r\n\r\n";
+        out.write(redirect.getBytes("US-ASCII"));
+    }
+
 
     private File resolveSafeFile(String relPath) throws IOException {
         if (rootDir == null) {
@@ -216,7 +251,12 @@ public class MiniWifiFileServer {
                             .append(escapeHtml(f.getName())).append("/</a></li>");
                 } else {
                     html.append("<li><a href=\"/download?file=").append(encodeUrl(relItem)).append("\">")
-                            .append(escapeHtml(f.getName())).append("</a> (").append(f.length()).append(" B)</li>");
+                            .append(escapeHtml(f.getName())).append("</a> (").append(f.length()).append(" B) ")
+                            .append("<form method=\"POST\" action=\"/delete?file=").append(encodeUrl(relItem))
+                            .append("&amp;path=").append(encodeUrl(relCurrent))
+                            .append("\" style=\"display:inline;margin:0;padding:0;border:none\" ")
+                            .append("onsubmit=\"return confirm('¿Borrar este archivo?');\">")
+                            .append("<button type=\"submit\">Borrar</button></form></li>");
                 }
             }
         }
